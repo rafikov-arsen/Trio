@@ -1,0 +1,41 @@
+name: Build Unsigned Trio IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Select latest Xcode
+        run: sudo xcode-select -s $(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+
+      - name: Build Trio without code signing
+        run: |
+          xcodebuild \
+            -project Trio.xcodeproj \
+            -scheme "Trio" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package into .ipa
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/Trio.app Payload/
+          zip -r Trio-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Trio-unsigned-ipa
+          path: Trio-unsigned.ipa
